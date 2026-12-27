@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3. Kat · Sanal Keşif</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Üst katı gerçek görüntülerden kurulan 3B modelde gez, TAYGUN ile uç, 11 afişteki gizli kelimeyi çöz.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OSTİM Teknik 3. Kat · Sanal Keşif">
+<meta property="og:description" content="Üst katı gerçek görüntülerden kurulan 3B modelde gez, TAYGUN ile uç, 11 afişteki gizli kelimeyi çöz.">
+<meta property="og:url" content="https://alisimsek55.github.io/okul-3b/">
+<meta property="og:image" content="https://alisimsek55.github.io/okul-3b/onizleme.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:,">
+<link rel="modulepreload" href="./bolge_erken.js">
+<link rel="modulepreload" href="./main.js">
+<link rel="preload" as="script" href="./lib/playcanvas.min.js">
+<link rel="modulepreload" href="./cizge.js">
+<link rel="modulepreload" href="./carpisma.js">
+<link rel="modulepreload" href="./bolge.js">
+<link rel="modulepreload" href="./malzeme.js">
+<link rel="modulepreload" href="./karo.js">
+<link rel="modulepreload" href="./gorunum.js">
+<link rel="modulepreload" href="./bc7.js">
+<link rel="modulepreload" href="./dogrula.js">
+<link rel="modulepreload" href="./bolge_akis.js">
+<link rel="modulepreload" href="./bolge_coz.js">
+<link rel="modulepreload" href="./bolge_gorunum.js">
+<link rel="modulepreload" href="./bolge_gizle.js">
+<link rel="modulepreload" href="./bolge_dogrula.js">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pan-y pinch-zoom; background: #141210; color: #f2f5f8; font: 500 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+
+  #yukle {
+    position: fixed; inset: 0; display: grid; place-items: end start;
+    padding: clamp(24px, 5vw, 56px);
+    background: #141210;
+    z-index: 100; transition: opacity .28s ease;
+    overflow: hidden;
+  }
+  #yukle[hidden] { display: none; }
+  .yukle-bg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: center 45%;
+    filter: brightness(0.46) contrast(1.04);
+    transform: scale(1.02);
+    pointer-events: none;
+  }
+  .yukle-scrim {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(0deg, rgba(14, 12, 11, 0.88) 0%, rgba(14, 12, 11, 0.36) 46%, rgba(14, 12, 11, 0.24) 100%),
+      linear-gradient(90deg, rgba(14, 12, 11, 0.62) 0%, rgba(14, 12, 11, 0.0) 58%);
+  }
+  .yukle-kutu {
+    position: relative; z-index: 1;
+    text-align: left; width: min(360px, 100%);
+  }
+  .yukle-baslik {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 11px; font-weight: 700; letter-spacing: 2.2px; text-transform: uppercase;
+    color: #e28d45; margin-bottom: 10px;
+  }
+  .yukle-baslik::before { content: ""; width: 22px; height: 2px; background: #e28d45; }
+  .yukle-ust { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .yukle-yuzde { font-size: 32px; font-weight: 300; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; color: #f5f1e9; line-height: 1; }
+  .yukle-alt { font-size: 13px; color: rgba(245, 241, 233, .76); }
+  .yukle-cizgi {
+    margin-top: 12px; width: 100%; height: 2px; border-radius: 2px;
+    background: rgba(245, 241, 233, 0.20); overflow: hidden;
+  }
+  .yukle-dolgu {
+    height: 100%; width: 4%; background: #e28d45;
+    transition: width .18s ease-out;
+  }
+  .yukle-tekrar {
+    margin-top: 14px; padding: 9px 16px; border-radius: 8px;
+    border: 1px solid #e28d45; background: #e28d45; color: #141210;
+    font: 700 13.5px 'Segoe UI', system-ui, sans-serif; cursor: pointer;
+  }
+  .yukle-tekrar[hidden] { display: none; }
+
+  #ipucu {
+    position: fixed; left: 16px; bottom: 16px; padding: 9px 14px; border-radius: 10px;
+    background: rgba(15, 21, 27, .76); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,.12); font-size: 13px; color: #e7eef4;
+    pointer-events: none; transition: opacity .35s ease; z-index: 10;
+  }
+  #ipucu[hidden] { display: none; }
+
+  #durum {
+    position: fixed; top: 14px; right: 14px; display: flex; align-items: center; gap: 8px;
+    padding: 7px 11px; border-radius: 12px;
+    background: rgba(15, 21, 27, .74); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,.12); font-size: 12.5px; font-variant-numeric: tabular-nums;
+    z-index: 15;
+  }
+  #durum[hidden] { display: none; }
+  #durum .ayrac { width: 1px; height: 14px; background: rgba(255,255,255,.16); }
+  #durum button {
+    background: rgba(255,255,255,.08); color: #f2f5f8; border: 1px solid rgba(255,255,255,.14);
+    border-radius: 8px; padding: 4px 9px; font: 600 12px system-ui; cursor: pointer;
+  }
+  #durum button:hover { background: rgba(255,255,255,.16); }
+  #durum button.etkin { background: rgba(124, 230, 216, .22); border-color: #7ce6d8; color: #bdf6ee; }
+
+  .cubuk-halka {
+    position: fixed; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.35); background: rgba(20, 28, 36, .22);
+    pointer-events: none; z-index: 12; display: none;
+  }
+  .cubuk-top {
+    position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px;
+    border-radius: 50%; background: rgba(226, 141, 69, .70); border: 1.5px solid #fff;
+  }
+
+  @media (max-width: 640px), (pointer: coarse) {
+    #durum { top: 10px; right: 10px; padding: 6px 9px; font-size: 11.5px; gap: 6px; }
+    #ipucu { left: 10px; bottom: 10px; font-size: 12px; padding: 7px 11px; }
+    #yukle { padding: 22px 20px max(26px, env(safe-area-inset-bottom)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="tuval"></canvas>
+
+<div id="yukle" role="status">
+  <img class="yukle-bg" src="oyun/gorsel/yukle-mekan.jpg" alt="">
+  <div class="yukle-scrim"></div>
+  <div class="yukle-kutu">
+    <div class="yukle-baslik">3. Kat · Sanal Keşif</div>
+    <div class="yukle-ust">
+      <div class="yukle-yuzde" id="yuzde">%0</div>
+      <div class="yukle-alt" id="yukle-alt">Mekân hazırlanıyor…</div>
+    </div>
+    <div class="yukle-cizgi"><div class="yukle-dolgu" id="yukle-dolgu"></div></div>
+    <button type="button" class="yukle-tekrar" id="yukle-tekrar" hidden>Tekrar dene</button>
+  </div>
+</div>
+
+<aside id="ipucu" hidden></aside>
+
+<div id="durum" hidden>
+  <span id="bilgi-fps">-- kare/sn</span>
+  <div class="ayrac"></div>
+  <span id="bilgi-aci">65°</span>
+
+</div>
+
+<div class="cubuk-halka" id="sol-cubuk"><div class="cubuk-top" id="sol-top"></div></div>
+
+<script>
+  function dosyaHatasi() {
+    document.getElementById('yukle').hidden = false
+    document.getElementById('yuzde').textContent = 'Hata'
+    document.getElementById('yukle-alt').textContent = 'Oyun yüklenemedi. Bağlantınızı kontrol edip Safari veya Chrome’da açın.'
+    const btn = document.getElementById('yukle-tekrar')
+    btn.hidden = false
+    btn.onclick = () => location.reload()
+  }
+</script>
+<script type="module" src="./bolge_erken.js" onerror="dosyaHatasi()"></script>
+<script defer src="./lib/playcanvas.min.js" onerror="dosyaHatasi()"></script>
+<script type="module" src="./main.js" onerror="dosyaHatasi()"></script>
+</body>
+</html>
