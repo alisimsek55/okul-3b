@@ -6,7 +6,7 @@ OSTİM Teknik Üniversitesi 3. katının tarayıcıda gezilen gerçekçi 3B mode
 
 <!-- okul-film -->
 
-<a href="https://github.com/alisimsek55/okul-3b/releases/tag/film"><img src="https://raw.githubusercontent.com/alisimsek55/alisimsek55/main/assets/okul-film.jpg" width="100%" alt="3. Kat filmini izle"></a>
+https://github.com/user-attachments/assets/ecbe559c-a56e-4230-a91a-39b628046e08
 
 <!-- /okul-film -->
 
