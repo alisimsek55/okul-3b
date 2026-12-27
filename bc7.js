@@ -66,15 +66,14 @@ uniform ivec2 uTexSize;
 uniform int uOpaque;
 uniform int uBlockYOffset;
 
+#ifdef KOSENIN_BLOGU
+flat out uvec4 oBlock;
+#else
 out uvec4 oBlock;
+#endif
 
-const int W4[16] = int[16](0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64);
-const float WF4[16] = float[16](
-  0.0 / 64.0, 4.0 / 64.0, 9.0 / 64.0, 13.0 / 64.0,
-  17.0 / 64.0, 21.0 / 64.0, 26.0 / 64.0, 30.0 / 64.0,
-  34.0 / 64.0, 38.0 / 64.0, 43.0 / 64.0, 47.0 / 64.0,
-  51.0 / 64.0, 55.0 / 64.0, 60.0 / 64.0, 64.0 / 64.0
-);
+
+int agirlik(int k) { return (273 * k + 32) >> 6; }
 
 int bc7Interp(int e0, int e1, int w) {
   return ((64 - w) * e0 + w * e1 + 32) >> 6;
@@ -131,7 +130,7 @@ float evalPairFast(vec4 px[16], ivec4 c0, ivec4 c1, int p0, int p1) {
   for (int i = 0; i < 16; i++) {
     vec4 p = px[i];
     int k = len2 > 1e-4 ? clamp(int(round(dot(p - fe0, dir) * invLen2 * 15.0)), 0, 15) : 0;
-    int w = W4[k];
+    int w = agirlik(k);
     vec4 rec = vec4(
       float(bc7Interp(e0.r, e1.r, w)),
       float(bc7Interp(e0.g, e1.g, w)),
@@ -161,7 +160,7 @@ float evalPairRefine(vec4 px[16], ivec4 c0, ivec4 c1, int p0, int p1, out int be
     int bk = kEst;
     float be = 1e30;
     for (int k = kLo; k <= kHi; k++) {
-      int w = W4[k];
+      int w = agirlik(k);
       vec4 rec = vec4(
         float(bc7Interp(e0.r, e1.r, w)),
         float(bc7Interp(e0.g, e1.g, w)),
@@ -181,7 +180,7 @@ float evalPairRefine(vec4 px[16], ivec4 c0, ivec4 c1, int p0, int p1, out int be
 float evalFixedK(vec4 px[16], ivec4 c0, ivec4 c1, int p0, int p1, int fixedK) {
   ivec4 e0 = (c0 << 1) | ivec4(p0);
   ivec4 e1 = (c1 << 1) | ivec4(p1);
-  int w = W4[fixedK];
+  int w = agirlik(fixedK);
   vec4 rec = vec4(
     float(bc7Interp(e0.r, e1.r, w)),
     float(bc7Interp(e0.g, e1.g, w)),
@@ -197,7 +196,13 @@ float evalFixedK(vec4 px[16], ivec4 c0, ivec4 c1, int p0, int p1, int fixedK) {
 }
 
 void main() {
+#ifdef KOSENIN_BLOGU
+  gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
+  int blokEn = (uTexSize.x + 3) / 4;
+  ivec2 blk = ivec2(gl_VertexID % blokEn, gl_VertexID / blokEn + uBlockYOffset);
+#else
   ivec2 blk = ivec2(int(gl_FragCoord.x), int(gl_FragCoord.y) + uBlockYOffset);
+#endif
   ivec2 base = blk * 4;
   ivec2 maxCoord = uTexSize - ivec2(1);
 
@@ -299,7 +304,7 @@ void main() {
     vec4 b0 = vec4(0.0), b1 = vec4(0.0);
     for (int i = 0; i < 16; i++) {
       int k = clamp(int(round(dot(px[i] - ep0, dLs) * invDl2 * 15.0)), 0, 15);
-      float w = WF4[k];
+      float w = float(agirlik(k)) * (1.0 / 64.0);
       float omw = 1.0 - w;
       a00 += omw * omw;
       a01 += omw * w;
@@ -337,7 +342,7 @@ void main() {
 `
 
 
-function startProgram(gl, vSrc, fSrc) {
+function startProgram(gl, vSrc, fSrc, blok = false) {
   const pr = gl.createProgram()
   for (const [tur, src] of [[gl.VERTEX_SHADER, vSrc], [gl.FRAGMENT_SHADER, fSrc]]) {
     const sh = gl.createShader(tur)
@@ -345,6 +350,7 @@ function startProgram(gl, vSrc, fSrc) {
     gl.compileShader(sh)
     gl.attachShader(pr, sh)
   }
+  if (blok) gl.transformFeedbackVaryings(pr, ['oBlock'], gl.INTERLEAVED_ATTRIBS)
   gl.linkProgram(pr)
   return pr
 }
@@ -485,6 +491,14 @@ export class Bc7GpuEncoder {
     this._paralel = gl.getExtension('KHR_parallel_shader_compile')
     this.progBlit = startProgram(gl, FULLSCREEN_VERT, BLIT_SRGB_FRAG)
     this.progBc7 = startProgram(gl, FULLSCREEN_VERT, this.mobile?.frag ?? BC7_MODE6_FRAG)
+    if (!this.phone && !this.mobile) {
+
+      const v = BC7_MODE6_FRAG.replace('#version 300 es', '#version 300 es\n#define KOSENIN_BLOGU')
+      this.progBlok = startProgram(gl, v, `#version 300 es
+precision mediump float;
+out vec4 o;
+void main() { o = vec4(0.0); }`, true)
+    }
     this._derlendi = false
     this.vao = gl.createVertexArray()
     this.fboBlit = gl.createFramebuffer()
@@ -496,7 +510,8 @@ export class Bc7GpuEncoder {
   hazirMi() {
     if (this._derlendi || !this.supported) return true
     const gl = this.gl, k = this._paralel?.COMPLETION_STATUS_KHR
-    if (k && !(gl.getProgramParameter(this.progBlit, k) && gl.getProgramParameter(this.progBc7, k))) return false
+    if (k && (!gl.getProgramParameter(this.progBlit, k) || !gl.getProgramParameter(this.progBc7, k) ||
+        (this.progBlok && !gl.getProgramParameter(this.progBlok, k)))) return false
     return this._derle()
   }
 
@@ -511,6 +526,14 @@ export class Bc7GpuEncoder {
       console.warn('BC7 GPU kodlayıcı başlatılamadı, eski yola düşülüyor:', err)
       this.supported = false
       return true
+    }
+    if (this.progBlok) {
+      try {
+        const pr = checkProgram(gl, this.progBlok)
+        this.blokBoy = gl.getUniformLocation(pr, 'uTexSize')
+        this.blokOpak = gl.getUniformLocation(pr, 'uOpaque')
+        this.blokY = gl.getUniformLocation(pr, 'uBlockYOffset')
+      } catch { this.progBlok = null }
     }
     this.uBlitSrc = gl.getUniformLocation(this.progBlit, 'uSrc')
     this.uBlitDstSize = gl.getUniformLocation(this.progBlit, 'uDstSize')
@@ -1019,22 +1042,44 @@ void main() { oCol = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0); }`))
     const bw = Math.ceil(job.lw / 4), top = Math.ceil(job.lh / 4)
     const bh = Math.min(job.bandBlocksY, top - job.bandY)
     const len = bw * bh * 16
-    this._ensureOutUi(job.alan, bw, bh)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboBc7)
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, job.alan.texOutUi, 0)
-    gl.viewport(0, 0, bw, bh)
-    gl.useProgram(this.progBc7)
-    gl.bindTexture(gl.TEXTURE_2D, job.tex)
-    gl.uniform1i(this.uBc7Src, 0)
-    gl.uniform2i(this.uBc7TexSize, job.lw, job.lh)
-    gl.uniform1i(this.uBc7Opaque, job.opaque ? 1 : 0)
-    gl.uniform1i(this.uBc7BlockYOffset, job.bandY)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    const dogrudan = this.progBlok && this.usePbo
+    if (dogrudan) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.useProgram(this.progBlok)
+      gl.bindTexture(gl.TEXTURE_2D, job.tex)
+      gl.uniform2i(this.blokBoy, job.lw, job.lh)
+      gl.uniform1i(this.blokOpak, job.opaque ? 1 : 0)
+      gl.uniform1i(this.blokY, job.bandY)
+      gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, job.pbo.b, job.off, len)
+      gl.enable(gl.RASTERIZER_DISCARD)
+      gl.beginTransformFeedback(gl.POINTS)
+      try {
+        gl.drawArrays(gl.POINTS, 0, bw * bh)
+      } finally {
+        gl.endTransformFeedback()
+        gl.disable(gl.RASTERIZER_DISCARD)
+        gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+      }
+    } else {
+      this._ensureOutUi(job.alan, bw, bh)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboBc7)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, job.alan.texOutUi, 0)
+      gl.viewport(0, 0, bw, bh)
+      gl.useProgram(this.progBc7)
+      gl.bindTexture(gl.TEXTURE_2D, job.tex)
+      gl.uniform1i(this.uBc7Src, 0)
+      gl.uniform2i(this.uBc7TexSize, job.lw, job.lh)
+      gl.uniform1i(this.uBc7Opaque, job.opaque ? 1 : 0)
+      gl.uniform1i(this.uBc7BlockYOffset, job.bandY)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    }
     const s = { level: job.level, y: job.bandY * 4, w: job.lw, h: Math.min(bh * 4, job.lh - job.bandY * 4), off: job.off, len }
     if (this.usePbo) {
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, job.pbo.b)
-      gl.readPixels(0, 0, bw, bh, gl.RGBA_INTEGER, gl.UNSIGNED_INT, job.off)
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+      if (!dogrudan) {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, job.pbo.b)
+        gl.readPixels(0, 0, bw, bh, gl.RGBA_INTEGER, gl.UNSIGNED_INT, job.off)
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+      }
       const son = job.bant.at(-1)
       if (son?.level === s.level) { son.h += s.h; son.len += len } else job.bant.push(s)
       job.off += len

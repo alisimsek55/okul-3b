@@ -17,7 +17,7 @@ vec3 linearToSrgb(vec3 c) {
 }
 `
 
-function buildStandardVert(hasColor) {
+function buildStandardVert(hasColor, dunya = false) {
   return `
 attribute vec3 aPosition;
 attribute vec3 aNormal;
@@ -34,9 +34,9 @@ varying vec2 vUv;
 varying vec3 vColor;
 
 void main(void) {
-  vec4 wp = matrix_model * vec4(aPosition, 1.0);
+  vec4 wp = ${dunya ? '' : 'matrix_model * '}vec4(aPosition, 1.0);
   vWorldPos = wp.xyz;
-  vWorldNormal = normalize(matrix_normal * aNormal);
+  vWorldNormal = normalize(${dunya ? '' : 'matrix_normal * '}aNormal);
   vUv = aUv0;
   vColor = ${hasColor ? 'aColor.rgb' : 'vec3(1.0)'};
   gl_Position = matrix_viewProjection * wp;
@@ -125,6 +125,14 @@ void main(void) {
   gl_FragColor = vec4(linearToSrgb(colLin), 1.0);
 }
 `
+
+
+const SADE_FRAG = BAKED_FRAG
+  .replace('uniform float uHasBaked;', 'const float uHasBaked = 1.0;')
+  .replace('uniform float uHasVertexColor;', 'const float uHasVertexColor = 0.0;')
+  .replace('uniform float uFloorGloss;', 'const float uFloorGloss = 0.0;')
+  .replace('uniform float uMoireSoften;', 'const float uMoireSoften = 0.0;')
+
 
 const PERFORATED_FRAG = `
 ${SRGB_GLSL}
@@ -1027,11 +1035,23 @@ export class MalzemeYoneticisi {
     let gor = this.gorunum ? gorunumTuru(partInfo, origMat) : null
     if (this.phone && gor !== 'gok' && gor !== 'paslanmaz') gor = null
 
+
+    const dunya = !!origMat?.dunya
+    const sade = bakedTex && !hasVertexColor && !isFloor && !gor && !moireSoften
+    const ofset = /tabela|exit|pano|cikartma/i.test(partInfo.ad || '')
+
+
+    const ortak = dunya && !bakedTex && !isFloor && !gor
+      ? [hasVertexColor, shadedUnbaked, ofset, ...baseColorLin].join() : null
+    if (ortak) {
+      const eski = this.dokusuz?.get(ortak)
+      if (eski) return this._pismisKaydet(eski, origMat, partInfo, meshInstance, bbox, null, 0)
+    }
     const mat = new pc.ShaderMaterial({
-      uniqueName: `pismis_yuzey_${hasVertexColor ? 'vc' : 'no'}${gor ? '_' + gor : ''}`,
+      uniqueName: `pismis_yuzey_${hasVertexColor ? 'vc' : 'no'}${gor ? '_' + gor : ''}${dunya ? '_dunya' : ''}${sade ? '_sade' : ''}`,
       attributes: attrs,
-      vertexGLSL: buildStandardVert(hasVertexColor),
-      fragmentGLSL: gor === 'gok' ? GOK_FRAG(SRGB_GLSL) : pismisYama(BAKED_FRAG, gor, this.phone)
+      vertexGLSL: buildStandardVert(hasVertexColor, dunya),
+      fragmentGLSL: sade ? SADE_FRAG : gor === 'gok' ? GOK_FRAG(SRGB_GLSL) : pismisYama(BAKED_FRAG, gor, this.phone)
     })
 
     mat.cull = pc.CULLFACE_NONE
@@ -1039,24 +1059,25 @@ export class MalzemeYoneticisi {
     mat.depthTest = true
     mat.blendType = pc.BLEND_NONE
 
-    const adLower = (partInfo.ad || '').toLowerCase()
-    if (adLower.includes('tabela') || adLower.includes('exit') || adLower.includes('pano') || adLower.includes('cikartma')) {
+    if (ofset) {
       mat.depthBias = -1.5
       mat.slopeDepthBias = -1.0
     }
 
     mat.setParameter('uBakedMap', bakedTex || this.fallbackWhite)
-    mat.setParameter('uDetailMap', bakedTex || this.fallbackWhite)
-    mat.setParameter('uHasBaked', bakedTex ? 1.0 : 0.0)
+    mat.setParameter('uDetailMap', this.fallbackWhite)
     mat.setParameter('uBakedIsLinear', bakedIsLinear)
     mat.setParameter('uDetailMix', 0.0)
     mat.setParameter('uDetailIsLinear', bakedIsLinear)
     mat.setParameter('uDetailRect', new Float32Array([0, 0, 1, 1]))
-    mat.setParameter('uHasVertexColor', hasVertexColor ? 1.0 : 0.0)
-    mat.setParameter('uBaseColorLin', new Float32Array(baseColorLin))
-    mat.setParameter('uShadedUnbaked', shadedUnbaked)
-    mat.setParameter('uFloorGloss', floorGloss)
-    mat.setParameter('uMoireSoften', moireSoften)
+    if (!sade) {
+      mat.setParameter('uHasBaked', bakedTex ? 1.0 : 0.0)
+      mat.setParameter('uHasVertexColor', hasVertexColor ? 1.0 : 0.0)
+      mat.setParameter('uBaseColorLin', new Float32Array(baseColorLin))
+      mat.setParameter('uShadedUnbaked', shadedUnbaked)
+      mat.setParameter('uFloorGloss', floorGloss)
+      mat.setParameter('uMoireSoften', moireSoften)
+    }
     mat.setParameter('uBakedSize', new Float32Array([texW, texH]))
     if (gor === 'paslanmaz') {
       const k = /_(kapi|kanat)$/i.test(partInfo.ad || '') && bbox
@@ -1074,6 +1095,11 @@ export class MalzemeYoneticisi {
     if (gor && !this.phone) this.gorunumMalzemeleri.push({ tur: gor, ad: (partInfo.ad || '').toLowerCase(), mat, meshInstance })
 
     this.materials.push(mat)
+    if (ortak) (this.dokusuz ??= new Map()).set(ortak, mat)
+    return this._pismisKaydet(mat, origMat, partInfo, meshInstance, bbox, bakedTex, bakedIsLinear)
+  }
+
+  _pismisKaydet(mat, origMat, partInfo, meshInstance, bbox, bakedTex, bakedIsLinear) {
     const rec = {
       ad: partInfo.ad || '',
       malAd: origMat?.name || '',

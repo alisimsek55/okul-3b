@@ -316,13 +316,14 @@ export class BolgeAkis {
           if (d.t) e.setLocalPosition(...d.t)
           if (d.s) e.setLocalScale(...d.s)
           kok.addChild(e)
+          const dunya = e.getWorldTransform().isIdentity()
           const mis = []
           for (const [a, no] of d.p) {
             const k = mal.get(no), t = k.d === undefined ? null : doku.get(k.d)
             const [r, g, bb, al] = k.renk, renk = new pc.Color(r, g, bb).gamma()
 
             const asil = {
-              name: k.ad, useLighting: !k.isiksiz, emissive: k.isiksiz ? renk : new pc.Color(0, 0, 0), diffuse: k.isiksiz ? new pc.Color(1, 1, 1) : renk,
+              name: k.ad, dunya, useLighting: !k.isiksiz, emissive: k.isiksiz ? renk : new pc.Color(0, 0, 0), diffuse: k.isiksiz ? new pc.Color(1, 1, 1) : renk,
               opacity: al, diffuseMap: t?.hafif ?? null, emissiveMap: k.isiksiz ? t?.hafif ?? null : null,
               alphaTest: k.kip === 'MASK' ? k.kesim : 0, blendType: k.kip === 'BLEND' ? pc.BLEND_NORMAL : pc.BLEND_NONE
             }
@@ -477,8 +478,11 @@ class DokuAkis {
   get bitti() { return !this.yolda && !this.sira.length && !this.isler.length && !this.istek?.length && this.tarandi }
 
   _boy(t, lv) {
+    if (t.boy[lv] !== undefined) return t.boy[lv]
     const w = Math.max(4, t.w >> lv), h = Math.max(4, t.h >> lv)
-    return this.bc7 ? calcBc7VramBytes(w, h, true) : w * h * 5.34
+    const bayt = this.bc7 ? calcBc7VramBytes(w, h, true) : w * h * 5.34
+    t.boy[lv] = bayt
+    return bayt
   }
 
   ekle(b, k, buf) {
@@ -516,6 +520,10 @@ class DokuAkis {
       t.orta = Math.max(0, Math.ceil(Math.log2(Math.max(t.w, t.h) / 1024) - 0.05))
       const L = k.kutu.length ? k.kutu : [[0, 0, 0, 0, 0, 0]]
       t.zarf = [0, 1, 2].map(i => Math.min(...L.map(q => q[i]))).concat([3, 4, 5].map(i => Math.max(...L.map(q => q[i]))))
+      const z = t.zarf
+      t.boy = []
+      t.merkez = [(z[0] + z[3]) / 2, (z[1] + z[4]) / 2, (z[2] + z[5]) / 2]
+      t.yaricap = Math.hypot(z[3] - z[0], z[4] - z[1], z[5] - z[2]) / 2
       this.L.push(t)
       let g = this.grup.get(b)
       if (!g) this.grup.set(b, g = { L: [], z: [...t.zarf] })
@@ -532,7 +540,6 @@ class DokuAkis {
     for (const { mat, rec, cift } of t.hedef) {
       mat.setParameter('uBakedMap', tex)
       if (rec) {
-        if (mat.getParameter('uDetailMap')?.data === rec.baseTex) mat.setParameter('uDetailMap', tex)
         rec.baseTex = tex
         mat.setParameter('uBakedSize', boy)
       }
@@ -560,6 +567,7 @@ class DokuAkis {
     const aci = 2 * Math.tan(cam.fov * Math.PI / 360) / yuk * 1000
     const en = a.kit.canvas.width / yuk
     const yari = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.hypot(1, en))
+    const cos = Math.cos(yari), sin = Math.sin(yari)
     const disEk = a.phone || a.kosu ? 2 : 1
 
     this.yakin.length = 0
@@ -574,10 +582,12 @@ class DokuAkis {
       const z = t.zarf
       let d = kutuUzak(p, z)
       if (t.k.kutu.length > 1 && d < 25) { d = 1e9; for (const q of t.k.kutu) d = Math.min(d, kutuUzak(p, q)) }
-      const x = (z[0] + z[3]) / 2 - p[0], y = (z[1] + z[4]) / 2 - p[1], w = (z[2] + z[5]) / 2 - p[2], r = Math.hypot(z[3] - z[0], z[4] - z[1], z[5] - z[2]) / 2
-      const l = Math.hypot(x, y, w)
+      const c = t.merkez, r = t.yaricap
+      const x = c[0] - p[0], y = c[1] - p[1], w = c[2] - p[2]
+      const l2 = x * x + y * y + w * w
       t.d = d
-      t.ic = l < r + 0.5 || Math.acos(Math.max(-1, Math.min(1, (x * f[0] + y * f[1] + w * f[2]) / l))) - Math.asin(Math.min(1, r / l)) < yari
+
+      t.ic = l2 < (r + 0.5) ** 2 || x * f[0] + y * f[1] + w * f[2] > cos * Math.sqrt(l2 - r * r) - sin * r
       t.ham = Math.log2(Math.max(d, 0.3) * aci * 0.6 / t.mm) + (t.ic ? 0 : disEk)
     }
     const pay = this.butce - this.karoPayi - this.hafifBayt
@@ -639,6 +649,7 @@ class DokuAkis {
     if (!this.bc7.supported) {
 
       this.bc7 = null
+      for (const t of this.L) t.boy.length = 0
       this.tarama = -Infinity
       return
     }

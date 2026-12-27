@@ -55,22 +55,27 @@ export class Gizleme {
 
   
   * ekle(ad, mis) {
+    const B = { ad, kume: [], a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9], ekranda: true }
     const izgara = new Map()
     let n = 0
     for (const mi of mis) {
-      const c = mi.aabb.center, h = mi.aabb.halfExtents
+      const kutu = mi.aabb, c = kutu.center, h = kutu.halfExtents
       const buyuk = Math.max(h.x, h.y, h.z) > HUCRE
 
       const k = buyuk ? 'b' + n : [c.x, c.y / 1.5, c.z].map(v => Math.floor(v / HUCRE)).join()
       let g = izgara.get(k)
-      if (!g) izgara.set(k, g = { mis: [], a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9], gorunur: true, red: 0, sorgu: null })
+      if (!g) izgara.set(k, g = { mis: [], a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9], gorunur: true, ekranda: true, red: 0, sorgu: null })
       g.mis.push(mi)
+
+
+      mi.isVisibleFunc = cam => (!this.acik || (B.ekranda && g.ekranda)) && cam.frustum.containsAabb(kutu)
       for (const [i, e] of ['x', 'y', 'z'].entries()) { g.a[i] = Math.min(g.a[i], c[e] - h[e] - this.pay); g.b[i] = Math.max(g.b[i], c[e] + h[e] + this.pay) }
       if (this.ufakAcik) (g.ufak ??= []).push([mi, c.x, c.y, c.z, 2 * h.length()])
       if (++n % 60 === 0) yield true
     }
-    const B = { ad, kume: [], a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9], ekranda: true }
     for (const g of izgara.values()) {
+
+      g.yuk = g.mis.length + g.mis.reduce((n, m) => n + m.mesh.primitive[0].count, 0) / 6000
       this.kume.push(g)
       B.kume.push(g)
       for (let i = 0; i < 3; i++) { B.a[i] = Math.min(B.a[i], g.a[i]); B.b[i] = Math.max(B.b[i], g.b[i]) }
@@ -108,6 +113,16 @@ export class Gizleme {
     const gl = this.dev.gl, p = this.camera.getPosition()
     const kapali = this.malzeme._surfaceIdActive
     if (this.ufakAcik) this._ufaklar(p)
+    else if (!kapali && !document.hidden) {
+
+
+      const t = performance.now(), dt = t - (this.zaman ?? t)
+      this.zaman = t
+      if (dt > 0 && dt < 200) {
+        this.sure = (this.sure ?? 16) * 0.96 + Math.min(dt, 60) * 0.04
+        this.esik = Math.min(12, Math.max(0, (this.esik ?? 0) + (this.sure > 29 ? 0.25 : this.sure < 21 ? -0.15 : 0)))
+      }
+    }
 
     const c = this.camera.camera
     this.vp ??= new pc.Mat4()
@@ -149,16 +164,21 @@ export class Gizleme {
       k.icinde = p.x > a[0] - 0.2 && p.x < b[0] + 0.2 && p.y > a[1] - 0.2 && p.y < b[1] + 0.2 && p.z > a[2] - 0.2 && p.z < b[2] + 0.2
       k.ekranda = this._ekranda(f, k)
       k.yakin = p.x > a[0] - 9 && p.x < b[0] + 9 && p.z > a[2] - 9 && p.z < b[2] + 9
+      if (k.yuk < this.esik) k.icinde = true
       if (kapali || k.icinde) { k.red = 0; k.yer = null; k.ilk = false; if (k.sorgu) k.gecersiz = true; this._goster(k, true) } else if (!k.ekranda) {
         if (k.sorgu) k.gecersiz = true
         k.disarida = true
       } else if (k.disarida) {
         k.disarida = false
         const y = k.yer
-        const d = Math.hypot(Math.max(0, a[0] - p.x, p.x - b[0]), Math.max(0, a[2] - p.z, p.z - b[2]))
-        if (k.ilk && !k.yakin) continue
+
+
         k.ilk = false
-        if (!y || Math.hypot(p.x - y[0], p.y - y[1], p.z - y[2]) > 0.4 + 0.05 * d) { k.yer = null; k.red = 0; this._goster(k, true) }
+        if (!y || Math.hypot(p.x - y[0], p.y - y[1], p.z - y[2]) > this.pay) {
+          k.yer = null
+          k.red = 0
+          this._goster(k, true)
+        }
       }
       if (!k.gorunur && k.ekranda && (k.ilk ? k.yakin : !k.tam && this._dondu(k.yon))) { k.ilk = false; k.yer = null; k.red = 0; if (k.sorgu) k.gecersiz = true; this._goster(k, true) }
     }
@@ -187,10 +207,12 @@ export class Gizleme {
   }
 
   _ekranda(f, k) {
-    for (const pl of f.planes) {
-      const n = pl.normal
-      const x = n.x > 0 ? k.b[0] : k.a[0], y = n.y > 0 ? k.b[1] : k.a[1], z = n.z > 0 ? k.b[2] : k.a[2]
-      if (n.x * x + n.y * y + n.z * z + pl.distance < 0) return false
+
+
+    const d = f.planeData, a = k.a, b = k.b
+    for (let i = 0; i < 24; i += 4) {
+      const x = d[i], y = d[i + 1], z = d[i + 2]
+      if (x * (x > 0 ? b[0] : a[0]) + y * (y > 0 ? b[1] : a[1]) + z * (z > 0 ? b[2] : a[2]) + d[i + 3] < 0) return false
     }
     return true
   }

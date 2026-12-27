@@ -570,7 +570,7 @@ export class KaroAkisYoneticisi {
     const recs = this._getTargets(st.item)
     for (const r of recs) {
       r.mat.setParameter('uDetailMix', 0.0)
-      r.mat.setParameter('uDetailMap', r.baseTex || this.malzeme.fallbackWhite)
+      r.mat.setParameter('uDetailMap', this.malzeme.fallbackWhite)
     }
     if (st.tex) {
       st.tex.destroy()
