@@ -1,8 +1,10 @@
-# Okul 3B
+# 3rd Floor (Okul 3B)
 
-OSTİM Teknik Üniversitesi 3. katının tarayıcıda gezilen gerçekçi 3B modeli.
+[Türkçe](README.tr.md)
 
-**[Siteyi aç](https://alisimsek55.github.io/okul-3b/)**
+Explore the third floor of OSTİM Technical University in your browser. Our three-person team reconstructed the floor from a single 12-minute, 40-second 360° video. The model streams in sections as you move through it, using PlayCanvas.
+
+**[Open the live model](https://alisimsek55.github.io/okul-3b/)**
 
 <!-- okul-film -->
 
@@ -10,23 +12,25 @@ https://github.com/user-attachments/assets/ecbe559c-a56e-4230-a91a-39b628046e08
 
 <!-- /okul-film -->
 
-<sub>Tanıtım filmi: 88 saniye, 1080p, sesli. Gerçek çekimle açılır, sonra 3B modele geçer. [Tam kalite](https://github.com/alisimsek55/okul-3b/releases/tag/film)</sub>
+<sub>Project film, 88 seconds, 1080p with sound. It opens with live footage and moves into the 3D model. [Full quality](https://github.com/alisimsek55/okul-3b/releases/tag/film)</sub>
 
-## Neler var
+## Explore the floor
 
-- **Serbest yürüyüş:** Dersliklerde ve koridorlarda gez, haritadan ışınlan.
-- **TAYGUN uçuşu:** İnsansız hava aracımızla 38 halkadan geçerek bütün katı dolaş.
-- **Afiş gizemi:** 11 afişi bul, resimlerine saklanan harflerden kelimeyi çöz.
+- **Walk** through classrooms and corridors or jump to a location on the map.
+- **Fly TAYGUN**, our UAV, through 38 rings around the floor.
+- **Solve the poster puzzle** by finding 11 posters and using the letters hidden in them to spell a word.
 
-## Nasıl yapıldı
+## How we built it
 
-1. **Çekim:** 360° kamerayla katta 12 dk 40 sn'lik tek yürüyüş.
-2. **Konum:** kameranın durduğu 1.732 nokta görüntülerden hesaplandı.
-3. **Geometri:** ölçülere uyan yüzey modeli.
-4. **Doku:** gerçek fotoğraflar yüzeylere işlendi.
+1. We recorded a single walk around the floor with a 360° camera.
+2. We estimated 1,732 camera positions from the footage.
+3. We modelled the surfaces to match the floor's dimensions.
+4. We textured the surfaces with photographs from the walk.
 
-Yapanlar: Ali Şimşek, Bedirhan Gökberk Altakhan, Arif Eren Yılmaz. Destekleyen: Ufuk Asil.
+Ali Şimşek, Bedirhan Gökberk Altakhan and Arif Eren Yılmaz built the model with support from Ufuk Asil.
 
-Bilgisayarda en iyisi; güncel telefonlarda da çalışır. Bu depo yalnız sitenin yayın dosyalarını içerir.
+The site works best on a desktop and also runs on modern phones. This repository contains the deployed site files only.
 
-3B motor: [PlayCanvas](https://github.com/playcanvas/engine) (MIT).
+3D engine: [PlayCanvas](https://github.com/playcanvas/engine) (MIT).
+
+License: the code is [MIT](LICENSE). The film, photographs, posters and 3D model data are not covered.
